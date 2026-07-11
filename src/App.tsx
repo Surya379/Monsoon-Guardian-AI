@@ -63,6 +63,7 @@ export default function App() {
 
   // Persistence: Check if saved plan exists on startup
   const [hasSavedPlan, setHasSavedPlan] = useState(false);
+  const [timeOfDay, setTimeOfDay] = useState<'morning' | 'evening' | 'night'>('night');
 
   useEffect(() => {
     const savedForm = localStorage.getItem('monsoon_guardian_form');
@@ -190,10 +191,16 @@ export default function App() {
     }
   };
 
+  const bgClass = timeOfDay === 'morning'
+    ? 'from-[#131b2e] via-[#1e2d4a] to-[#78350f]/60'
+    : timeOfDay === 'evening'
+    ? 'from-[#0a0715] via-[#1b123a] to-[#500730]/70'
+    : 'from-[#0c0a1a] via-[#081220] to-[#040810]';
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0c0a1a] via-[#081220] to-[#040810] text-slate-100 antialiased selection:bg-teal-400 selection:text-slate-950 font-sans flex flex-col relative overflow-hidden">
+    <div className={`min-h-screen bg-gradient-to-br ${bgClass} text-slate-100 antialiased selection:bg-teal-400 selection:text-slate-950 font-sans flex flex-col relative overflow-hidden transition-all duration-1000`}>
       {/* Dynamic Rain Particle Canvas Background */}
-      <RainEffect intensity="rain" />
+      <RainEffect intensity="rain" timeOfDay={timeOfDay} onChangeTimeOfDay={setTimeOfDay} />
       
       {/* GLOBAL APPNET INTERCEPTOR HEADER */}
       <header className="sticky top-0 z-40 w-full border-b border-cyan-500/10 bg-[#0c0a1a]/70 backdrop-blur-md">

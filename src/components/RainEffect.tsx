@@ -8,12 +8,21 @@ import { CloudRain, Zap, CloudDrizzle, Settings2, CloudLightning, Sun, Sunrise, 
 
 interface RainEffectProps {
   intensity?: 'drizzle' | 'rain' | 'downpour';
+  timeOfDay?: 'morning' | 'evening' | 'night';
+  onChangeTimeOfDay?: (time: 'morning' | 'evening' | 'night') => void;
 }
 
-export function RainEffect({ intensity = 'rain' }: RainEffectProps) {
+export function RainEffect({ 
+  intensity = 'rain',
+  timeOfDay: propTimeOfDay,
+  onChangeTimeOfDay
+}: RainEffectProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [currentIntensity, setCurrentIntensity] = useState<'drizzle' | 'rain' | 'downpour'>(intensity);
-  const [timeOfDay, setTimeOfDay] = useState<'morning' | 'evening' | 'night'>('night');
+  const [localTimeOfDay, setLocalTimeOfDay] = useState<'morning' | 'evening' | 'night'>('night');
+
+  const timeOfDay = propTimeOfDay !== undefined ? propTimeOfDay : localTimeOfDay;
+  const setTimeOfDay = onChangeTimeOfDay !== undefined ? onChangeTimeOfDay : setLocalTimeOfDay;
 
   useEffect(() => {
     setCurrentIntensity(intensity);

@@ -58,6 +58,9 @@ export function formatCurrency(amount: number, locale: string = 'en-IN'): string
 export function formatTimestamp(isoString: string): string {
   try {
     const date = new Date(isoString);
+    if (isNaN(date.getTime())) {
+      return 'Just now';
+    }
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
     return 'Just now';
