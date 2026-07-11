@@ -1,0 +1,6 @@
+{
+  "name": "Monsoon Guardian AI",
+  "description": "Your AI-powered emergency companion before, during and after monsoon disasters.",
+  "requestFramePermissions": ["geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
