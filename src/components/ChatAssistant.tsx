@@ -183,6 +183,7 @@ export function ChatAssistant({ language }: ChatAssistantProps) {
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
+          aria-label="Ask Monsoon Helper a question"
           placeholder={`Type message in ${language}...`}
           disabled={loading}
           className="flex-1 px-4 py-3 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder:text-slate-600 focus:outline-none focus:border-emerald-500"
@@ -190,6 +191,7 @@ export function ChatAssistant({ language }: ChatAssistantProps) {
         <button
           type="submit"
           disabled={loading || !input.trim()}
+          aria-label="Send message"
           className="p-3 bg-gradient-to-r from-emerald-500 to-teal-500 text-slate-950 rounded-xl hover:opacity-90 active:scale-95 transition disabled:opacity-30 cursor-pointer shrink-0"
         >
           <Send className="w-4 h-4" />

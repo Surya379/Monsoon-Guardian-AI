@@ -108,7 +108,7 @@ export function MealPlanner({ language = 'English' }: MealPlannerProps) {
 
       const data = await res.json();
       setPlan(data);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setErrorMsg('Could not fetch personalized meal plan. Operating under local emergency parameters instead.');
       
@@ -321,6 +321,7 @@ export function MealPlanner({ language = 'English' }: MealPlannerProps) {
                         type="button"
                         key={tag}
                         onClick={() => handleTagToggle(tag)}
+                        aria-pressed={isSelected}
                         className={`px-3 py-2 rounded-xl text-xs font-medium cursor-pointer transition-all border flex items-center gap-1 ${
                           isSelected
                             ? 'bg-teal-500/15 border-teal-500/35 text-teal-300 font-bold'
@@ -550,6 +551,7 @@ export function MealPlanner({ language = 'English' }: MealPlannerProps) {
               <span className="text-slate-500">Need a hard copy or export for offline kitchen usage?</span>
               <button
                 onClick={handlePrint}
+                aria-label="Print Meal Plan PDF for offline reference"
                 className="px-4 py-2 bg-slate-900 hover:bg-slate-850 border border-slate-800 hover:border-slate-700 text-slate-300 hover:text-white rounded-xl cursor-pointer transition flex items-center gap-1.5 font-semibold"
               >
                 <Printer className="w-3.5 h-3.5 text-cyan-400" />

@@ -11,6 +11,98 @@ import { GoogleGenAI, Type } from '@google/genai';
 // Load environment variables
 dotenv.config();
 
+// Strict Types and Interfaces for Code Quality and Type Safety
+interface AssessmentForm {
+  location: string;
+  language: string;
+  familySize: number;
+  children: number;
+  seniors: number;
+  pregnant: boolean;
+  pets: boolean;
+  medicalConditions: string;
+  dwellingType: string;
+  floodProne: string;
+  vehicle: string;
+  travelPlans: string;
+  emergencyContacts: string;
+  budget: number;
+}
+
+interface GeoResult {
+  results?: {
+    latitude: number;
+    longitude: number;
+    name: string;
+    admin1?: string;
+    country: string;
+  }[];
+}
+
+interface RevGeoResult {
+  city?: string;
+  locality?: string;
+  principalSubdivision?: string;
+  countryName?: string;
+}
+
+interface WeatherResult {
+  current: {
+    temperature_2m: number;
+    relative_humidity_2m: number;
+    apparent_temperature: number;
+    rain?: number;
+    showers?: number;
+    precipitation?: number;
+    wind_speed_10m: number;
+    surface_pressure: number;
+    weather_code: number;
+  };
+  daily: {
+    time: string[];
+    temperature_2m_max: number[];
+    temperature_2m_min: number[];
+    precipitation_sum: number[];
+    precipitation_probability_max?: number[];
+    wind_speed_10m_max: number[];
+    weather_code: number[];
+  };
+}
+
+interface ChatMessage {
+  role: 'user' | 'model';
+  text: string;
+}
+
+interface CacheEntry<T = unknown> {
+  data: T;
+  expiry: number;
+}
+
+// In-Memory Caching System for High Efficiency and Low-Latency Performance
+class MemoryCache {
+  private store = new Map<string, CacheEntry>();
+
+  get<T>(key: string): T | null {
+    const entry = this.store.get(key);
+    if (!entry) return null;
+    if (Date.now() > entry.expiry) {
+      this.store.delete(key);
+      return null;
+    }
+    return entry.data as T;
+  }
+
+  set<T>(key: string, data: T, ttlMs: number): void {
+    this.store.set(key, {
+      data,
+      expiry: Date.now() + ttlMs,
+    });
+  }
+}
+
+const apiCache = new MemoryCache();
+
 const app = express();
 const PORT = 3000;
 
@@ -233,7 +325,7 @@ const translations: Record<string, Record<string, string | string[]>> = {
 };
 
 // Generates state-of-the-art mock assessment data for fallback or development
-function generateMockResponse(form: any): any {
+function generateMockResponse(form: Partial<AssessmentForm>): unknown {
   const lang = form.language || 'English';
   const trans = translations[lang] || translations['English'];
 
@@ -340,6 +432,13 @@ function generateMockResponse(form: any): any {
 
 // Core helper to retrieve 100% real meteorology from Open-Meteo free API
 async function fetchRealWeather(location: string, latParam?: number, lonParam?: number) {
+  const cacheKey = `weather_${location}_${latParam ?? ''}_${lonParam ?? ''}`;
+  const cached = apiCache.get<any>(cacheKey);
+  if (cached) {
+    console.log(`[Cache Hit] Returning cached weather for ${location}`);
+    return cached;
+  }
+
   try {
     let lat = latParam;
     let lon = lonParam;
@@ -350,12 +449,12 @@ async function fetchRealWeather(location: string, latParam?: number, lonParam?: 
       const geoUrl = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location || 'Hyderabad')}&count=1&language=en&format=json`;
       const geoRes = await fetch(geoUrl);
       if (!geoRes.ok) throw new Error('Geocoding service failure.');
-      const geoData: any = await geoRes.json();
+      const geoData = (await geoRes.json()) as GeoResult;
       
       if (geoData.results && geoData.results.length > 0) {
         lat = geoData.results[0].latitude;
         lon = geoData.results[0].longitude;
-        resolvedName = `${geoData.results[0].name}, ${geoData.results[0].admin1 || ''}, ${geoData.results[0].country}`;
+        resolvedName = `${geoData.results[0].name}, ${geoData.results[0].admin1 ?? ''}, ${geoData.results[0].country}`;
       } else {
         // Fallback default coordinates (Hyderabad, India)
         lat = 17.3850;
@@ -368,8 +467,8 @@ async function fetchRealWeather(location: string, latParam?: number, lonParam?: 
         const revGeoUrl = `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`;
         const revRes = await fetch(revGeoUrl);
         if (revRes.ok) {
-          const revData: any = await revRes.json();
-          resolvedName = revData.city || revData.locality || revData.principalSubdivision || `Coordinates (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
+          const revData = (await revRes.json()) as RevGeoResult;
+          resolvedName = revData.city ?? revData.locality ?? revData.principalSubdivision ?? `Coordinates (${lat.toFixed(2)}, ${lon.toFixed(2)})`;
           if (revData.countryName) resolvedName += `, ${revData.countryName}`;
         }
       } catch (revErr) {
@@ -382,11 +481,11 @@ async function fetchRealWeather(location: string, latParam?: number, lonParam?: 
     const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,showers,weather_code,wind_speed_10m,surface_pressure&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max&timezone=auto`;
     const weatherRes = await fetch(weatherUrl);
     if (!weatherRes.ok) throw new Error('Meteorology service failure.');
-    const weatherData: any = await weatherRes.json();
+    const weatherData = (await weatherRes.json()) as WeatherResult;
 
-    const currentPrecip = weatherData.current.rain || weatherData.current.showers || weatherData.current.precipitation || 0;
+    const currentPrecip = weatherData.current.rain ?? weatherData.current.showers ?? weatherData.current.precipitation ?? 0;
 
-    return {
+    const result = {
       success: true,
       lat,
       lon,
@@ -410,12 +509,15 @@ async function fetchRealWeather(location: string, latParam?: number, lonParam?: 
         weatherCode: weatherData.daily.weather_code[index],
       }))
     };
-  } catch (error: any) {
+
+    apiCache.set(cacheKey, result, 15 * 60 * 1000); // 15 mins cache
+    return result;
+  } catch (error: unknown) {
     console.error('Error fetching real weather inside server.ts:', error);
-    return {
+    const fallbackResult = {
       success: true,
       fallback: true,
-      error: error.message || 'Weather service temporarily offline.',
+      error: error instanceof Error ? error.message : 'Weather service temporarily offline.',
       lat: 17.3850,
       lon: 78.4867,
       resolvedName: location || 'Hyderabad, India',
@@ -442,6 +544,8 @@ async function fetchRealWeather(location: string, latParam?: number, lonParam?: 
         };
       })
     };
+    apiCache.set(cacheKey, fallbackResult, 5 * 60 * 1000); // cache fallbacks for 5 mins
+    return fallbackResult;
   }
 }
 
@@ -456,7 +560,7 @@ app.get('/api/weather', async (req, res) => {
       result = await fetchRealWeather(String(location || 'Hyderabad'));
     }
     return res.json(result);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error('API Error in /api/weather:', err);
     return res.status(500).json({ success: false, error: 'Failed to resolve current weather.' });
   }
@@ -468,7 +572,7 @@ app.post('/api/assessment', async (req, res) => {
     const form = req.body;
     
     // Strict Input Validation & Sanitization
-    if (!form || typeof form !== 'object') {
+    if (!form || typeof form !== 'object' || Object.keys(form).length === 0) {
       return res.status(400).json({ error: 'Invalid payload submitted.' });
     }
     
@@ -488,6 +592,13 @@ app.post('/api/assessment', async (req, res) => {
       emergencyContacts: sanitizeInput(form.emergencyContacts || ''),
       budget: Number(form.budget) || 1000
     };
+
+    const cacheKey = `assessment_${JSON.stringify(sanitizedForm)}`;
+    const cached = apiCache.get(cacheKey);
+    if (cached) {
+      console.log(`[Cache Hit] Returning cached assessment for ${sanitizedForm.location}`);
+      return res.json(cached);
+    }
 
     console.log(`Starting monsoon assessment for Location: ${sanitizedForm.location} in ${sanitizedForm.language}`);
 
@@ -641,14 +752,16 @@ Always return strict JSON and only valid JSON matching the requested schema. Do 
       const responseText = response.text || '';
       console.log('Gemini generated the assessment successfully.');
       const parsedData = JSON.parse(responseText.trim());
+      apiCache.set(cacheKey, parsedData, 30 * 60 * 1000); // 30 mins
       return res.json(parsedData);
     } else {
       // Fallback response when key is missing or invalid
       console.log('Using mock assessment fallback due to missing key.');
       const mockResult = generateMockResponse(sanitizedForm);
+      apiCache.set(cacheKey, mockResult, 30 * 60 * 1000); // 30 mins
       return res.json(mockResult);
     }
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('API Error in /api/assessment:', error);
     // Graceful recovery with highly detailed custom error
     try {
@@ -672,6 +785,13 @@ app.post('/api/travel-advisory', async (req, res) => {
       modeOfTransport: sanitizeInput(modeOfTransport || 'Four-wheeler'),
       language: sanitizeInput(language || 'English')
     };
+
+    const cacheKey = `travel_${JSON.stringify(sanitizedInput)}`;
+    const cached = apiCache.get(cacheKey);
+    if (cached) {
+      console.log(`[Cache Hit] Returning cached travel advisory for ${sanitizedInput.destination}`);
+      return res.json(cached);
+    }
 
     if (ai && process.env.VITEST !== 'true') {
       const prompt = `Assess the emergency travel risks for the following parameters during the monsoon season.
@@ -705,6 +825,7 @@ Keep JSON keys in English as specified. Only output valid strict JSON.`;
       });
 
       const data = JSON.parse(response.text?.trim() || '{}');
+      apiCache.set(cacheKey, data, 30 * 60 * 1000); // 30 mins
       return res.json(data);
     } else {
       // Mock travel advice translation helper
@@ -742,7 +863,7 @@ Keep JSON keys in English as specified. Only output valid strict JSON.`;
         safetyAdvice = ['വാഹനത്തിൽ പുതിയ വൈപ്പറുകൾ ഘടിപ്പിക്കുക.', 'വെള്ളം നിറഞ്ഞ പാലങ്ങളിലൂടെ യാത്ര ചെയ്യരുത്.'];
       }
 
-      return res.json({
+      const mockResult = {
         destination: sanitizedInput.destination,
         date: sanitizedInput.date,
         modeOfTransport: sanitizedInput.modeOfTransport,
@@ -750,7 +871,9 @@ Keep JSON keys in English as specified. Only output valid strict JSON.`;
         alternativeRoutes: routes,
         delayProbability: delayProb,
         safetyAdvice: safetyAdvice
-      });
+      };
+      apiCache.set(cacheKey, mockResult, 30 * 60 * 1000); // 30 mins
+      return res.json(mockResult);
     }
   } catch (err) {
     console.error('Travel advisory error:', err);
@@ -773,6 +896,14 @@ app.post('/api/damage-assessment', async (req, res) => {
     
     if (!imageBase64) {
       return res.status(400).json({ error: 'No image data submitted.' });
+    }
+
+    const imgKey = imageBase64.slice(0, 500);
+    const cacheKey = `damage_${imgKey}`;
+    const cached = apiCache.get(cacheKey);
+    if (cached) {
+      console.log(`[Cache Hit] Returning cached damage assessment`);
+      return res.json(cached);
     }
 
     const cleanedBase64 = imageBase64.replace(/^data:image\/\w+;base64,/, '');
@@ -814,10 +945,11 @@ Provide a risk score from 0 (Safe) to 100 (Severe Catastrophic Danger) and list 
       });
 
       const result = JSON.parse(response.text?.trim() || '{}');
+      apiCache.set(cacheKey, result, 30 * 60 * 1000); // 30 mins
       return res.json(result);
     } else {
       // High-quality deterministic vision analyzer mock based on simulation
-      return res.json({
+      const mockResult = {
         riskScore: 75,
         floodDamage: 'Observed severe residential floor waterlogging, with extensive baseline wall paint scaling and structural drywall swelling.',
         blockedRoads: 'Suburban access road entirely submerged. Vehicle movement highly restricted. Heavy sedans completely blocked.',
@@ -831,7 +963,9 @@ Provide a risk score from 0 (Safe) to 100 (Severe Catastrophic Danger) and list 
           'Do not wade through the visible road waters — underground open sewer pits are invisible.',
           'Establish phone communication with municipal division B disaster helpline.'
         ]
-      });
+      };
+      apiCache.set(cacheKey, mockResult, 30 * 60 * 1000); // 30 mins
+      return res.json(mockResult);
     }
   } catch (err) {
     console.error('Damage assessment vision error:', err);
@@ -863,9 +997,16 @@ app.post('/api/chat', async (req, res) => {
     const sanitizedMessage = sanitizeInput(message);
     const selectedLanguage = sanitizeInput(language || 'English');
 
+    const cacheKey = `chat_${selectedLanguage}_${JSON.stringify(history || [])}_${sanitizedMessage}`;
+    const cached = apiCache.get<{ text: string }>(cacheKey);
+    if (cached) {
+      console.log(`[Cache Hit] Returning cached chat response`);
+      return res.json(cached);
+    }
+
     if (ai && process.env.VITEST !== 'true') {
       // Reconstruct simple context
-      const formattedHistory = (history || []).map((h: any) => ({
+      const formattedHistory = (history || []).map((h: ChatMessage) => ({
         role: h.role === 'user' ? 'user' as const : 'model' as const,
         parts: [{ text: h.text }]
       }));
@@ -887,7 +1028,10 @@ Keep your response short (under 150 words), focused, clear, and action-oriented.
         }
       });
 
-      return res.json({ text: response.text || '' });
+      const responseText = response.text || '';
+      const result = { text: responseText };
+      apiCache.set(cacheKey, result, 15 * 60 * 1000); // 15 mins cache
+      return res.json(result);
     } else {
       // Smart mock conversational responders for multiple languages
       let responseText = 'Stay safe! Make sure you are indoors, keep essential electrical supplies disconnected if there is severe lightning, and keep drinking bottled water.';
@@ -904,7 +1048,9 @@ Keep your response short (under 150 words), focused, clear, and action-oriented.
         responseText = 'സുരക്ഷിതമായിരിക്കുക! നിങ്ങൾ വീടിനുള്ളിൽ തന്നെയാണെന്ന് ഉറപ്പാക്കുക. മിന്നലുള്ളപ്പോൾ വൈദ്യുത ഉപകരണങ്ങൾ ഓഫ് ചെയ്യുക, തിളപ്പിച്ചാറ്റിയ വെള്ളം കുടിക്കുക.';
       }
 
-      return res.json({ text: responseText });
+      const result = { text: responseText };
+      apiCache.set(cacheKey, result, 15 * 60 * 1000); // 15 mins cache
+      return res.json(result);
     }
   } catch (err) {
     console.error('Chat API Error:', err);
@@ -929,11 +1075,18 @@ app.post('/api/meal-plan', async (req, res) => {
       dietaryPreference: sanitizeInput(dietaryPreference || 'Vegetarian'),
       cuisineLeaning: sanitizeInput(cuisineLeaning || 'Indian'),
       householdSize: Number(householdSize) || 3,
-      contextTags: (contextTags || []).map((t: any) => sanitizeInput(String(t))),
+      contextTags: (contextTags || []).map((t: unknown) => sanitizeInput(String(t))),
       kitchenInventory: sanitizeInput(kitchenInventory || ''),
       budgetInr: Number(budgetInr) || 500,
       language: sanitizeInput(language || 'English')
     };
+
+    const cacheKey = `meal_${JSON.stringify(sanitized)}`;
+    const cached = apiCache.get<any>(cacheKey);
+    if (cached) {
+      console.log(`[Cache Hit] Returning cached meal plan`);
+      return res.json(cached);
+    }
 
     console.log(`Generating Monsoon Emergency Meal Plan. Preference: ${sanitized.dietaryPreference}, Budget: ${sanitized.budgetInr} INR, Language: ${sanitized.language}`);
 
@@ -1005,6 +1158,7 @@ Return strict JSON matching the requested schema.`,
 
       const text = response.text || '';
       const parsed = JSON.parse(text.trim());
+      apiCache.set(cacheKey, parsed, 30 * 60 * 1000); // 30 mins
       return res.json(parsed);
     } else {
       // Offline fallback: localized robust response
@@ -1016,7 +1170,16 @@ Return strict JSON matching the requested schema.`,
 
       let dayTitle = 'Warm Monsoon Storm-Safety & High-Immunity Meal Plan';
       let waterSafety = 'Always boil tap water continuously at a rolling boil for 5+ minutes. Waterlines are easily cross-contaminated by overflowing sewage during monsoon floods.';
-      let meals: any[] = [];
+      let meals: {
+        mealType: string;
+        recipeName: string;
+        prepTimeText: string;
+        cookingTimeText: string;
+        instructions: string[];
+        ingredientsUsed: string[];
+        estimatedCostInr: number;
+        monsoonSafetyBenefits: string;
+      }[] = [];
       let shoppingList = [
         { item: 'Fresh immunity ginger root', quantity: '100g', estimatedPrice: 30 },
         { item: 'Clean drinking water bottle can', quantity: '10 Liters', estimatedPrice: 80 },
@@ -1078,7 +1241,7 @@ Return strict JSON matching the requested schema.`,
         }
       ];
 
-      return res.json({
+      const mockResult = {
         dayTitle,
         dietaryPreference: sanitized.dietaryPreference,
         totalEstimatedCostInr: Math.min(sanitized.budgetInr, 280),
@@ -1086,7 +1249,9 @@ Return strict JSON matching the requested schema.`,
         meals,
         shoppingList,
         tips
-      });
+      };
+      apiCache.set(cacheKey, mockResult, 30 * 60 * 1000); // 30 mins
+      return res.json(mockResult);
     }
   } catch (err) {
     console.error('Meal planner API error:', err);

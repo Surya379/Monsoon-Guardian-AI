@@ -83,9 +83,9 @@ export function LiveWeatherPanel({ onLocationChange, selectedLocation = '', isDa
       if (onLocationChange) {
         onLocationChange(data.resolvedName);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(err.message || 'The weather network is temporarily down. Operating with seasonal defaults.');
+      setError((err as Error).message || 'The weather network is temporarily down. Operating with seasonal defaults.');
     } finally {
       setLoading(false);
     }

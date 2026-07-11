@@ -1,6 +1,6 @@
 {
   "name": "Monsoon Guardian AI",
-  "description": "Your AI-powered emergency companion before, during and after monsoon disasters.",
+  "description": "An advanced multimodal AI emergency intelligence system designed for South Asian climate mitigation, featuring real-time geocoded meteorological planning, Gemini vision forensic structural audit, and safety-compliant regional multilingual advice.",
   "requestFramePermissions": ["geolocation"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

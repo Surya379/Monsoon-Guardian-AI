@@ -146,6 +146,7 @@ export function ImageAnalyzer() {
             <button
               key={sc.id}
               onClick={() => handleSelectScenario(sc)}
+              aria-pressed={selectedScenario === sc.id}
               className={`p-3 rounded-xl border text-left flex items-center gap-3 transition cursor-pointer ${
                 selectedScenario === sc.id
                   ? 'bg-emerald-500/10 border-emerald-500'
@@ -163,8 +164,8 @@ export function ImageAnalyzer() {
 
         {/* Image Upload Area */}
         <div className="pt-2">
-          <label className="relative flex flex-col items-center justify-center border border-dashed border-slate-850 rounded-xl p-6 bg-slate-950/40 hover:bg-slate-950/80 transition cursor-pointer group">
-            <input type="file" accept="image/*" onChange={handleImageUpload} className="hidden" />
+          <label className="relative flex flex-col items-center justify-center border border-dashed border-slate-850 rounded-xl p-6 bg-slate-950/40 hover:bg-slate-950/80 transition cursor-pointer group" htmlFor="image-file-upload">
+            <input id="image-file-upload" type="file" accept="image/*" onChange={handleImageUpload} aria-label="Upload custom disaster image file" className="hidden" />
             <div className="flex flex-col items-center gap-2 text-center">
               <Upload className="w-5 h-5 text-slate-500 group-hover:text-emerald-400 transition" />
               <span className="text-xs font-medium text-slate-400 group-hover:text-slate-200 transition">

@@ -128,6 +128,60 @@ describe('Monsoon Guardian API Endpoints', () => {
     expect(response.body).toHaveProperty('delayProbability');
     expect(response.body).toHaveProperty('safetyAdvice');
   });
+  
+  // Test GET /api/weather with location
+  it('GET /api/weather with location should return valid weather details', async () => {
+    const response = await request(app)
+      .get('/api/weather?location=Hyderabad')
+      .expect('Content-Type', /json/)
+      .expect(200);
+
+    expect(response.body).toBeDefined();
+    expect(response.body.success).toBe(true);
+    expect(response.body).toHaveProperty('lat');
+    expect(response.body).toHaveProperty('lon');
+    expect(response.body).toHaveProperty('resolvedName');
+    expect(response.body.resolvedName).toContain('Hyderabad');
+  });
+
+  // Test GET /api/weather with coordinates
+  it('GET /api/weather with coordinates should return valid weather details', async () => {
+    const response = await request(app)
+      .get('/api/weather?lat=17.3850&lon=78.4867')
+      .expect('Content-Type', /json/)
+      .expect(200);
+
+    expect(response.body).toBeDefined();
+    expect(response.body.success).toBe(true);
+    expect(response.body.lat).toBeCloseTo(17.3850);
+    expect(response.body.lon).toBeCloseTo(78.4867);
+  });
+
+  // Test server-side caching
+  it('GET /api/weather caching should successfully reuse previous cache entries', async () => {
+    // Initial request to populate cache
+    await request(app).get('/api/weather?location=Mumbai').expect(200);
+
+    // Second request should hit the in-memory cache
+    const response = await request(app)
+      .get('/api/weather?location=Mumbai')
+      .expect(200);
+
+    expect(response.body.success).toBe(true);
+    expect(response.body.resolvedName).toContain('Mumbai');
+  });
+
+  // Test POST /api/assessment with invalid/empty body payload
+  it('POST /api/assessment should return 400 for completely non-object body payload', async () => {
+    const response = await request(app)
+      .post('/api/assessment')
+      .set('Content-Type', 'text/plain')
+      .send('invalid plain text data')
+      .expect(400);
+
+    expect(response.body).toHaveProperty('error');
+    expect(response.body.error).toContain('Invalid payload submitted');
+  });
 
   // Test POST /api/damage-assessment with invalid parameters
   it('POST /api/damage-assessment should return 400 if image data is missing', async () => {

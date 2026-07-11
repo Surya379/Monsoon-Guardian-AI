@@ -43,7 +43,7 @@ export function AssessmentFormView({ onSubmit, onCancel, isSubmitting, defaultLo
 
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
 
-  const handleChange = (key: keyof AssessmentForm, value: any) => {
+  const handleChange = (key: keyof AssessmentForm, value: string | number | boolean) => {
     setForm((prev) => ({
       ...prev,
       [key]: value,
